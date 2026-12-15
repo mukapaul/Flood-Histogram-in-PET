@@ -1,6 +1,8 @@
 import os
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.colors import Normalize
+from matplotlib.cm import ScalarMappable
 from scipy.ndimage import gaussian_filter
 import uproot
 
@@ -179,7 +181,8 @@ def plot_cog_flood(
     png_path,
     bins_n=256,
     sigma=1.4,
-    bg_frac=0.10
+    bg_frac=0.10,
+    cbar_label="Smoothed Counts"
 ):
 
     edges = np.linspace(
@@ -213,22 +216,24 @@ def plot_cog_flood(
     norm_vals = np.zeros_like(counts)
 
     nonzero = counts > 0
+    vmax = 1.0
 
     if np.any(nonzero):
 
-        vmax = np.percentile(
-            counts[nonzero],
-            99.5
+        vmax = max(
+            float(np.percentile(counts[nonzero], 99.5)),
+            1e-9
         )
 
         norm_vals[nonzero] = np.clip(
-            counts[nonzero] / max(vmax, 1e-9),
+            counts[nonzero] / vmax,
             0.0,
             1.0
         )
 
     # HOT colormap
-    rgba = plt.get_cmap("hot")(norm_vals)
+    cmap = plt.get_cmap("inferno")
+    rgba = cmap(norm_vals)
 
     # Black background
     rgba[~nonzero] = [
@@ -236,7 +241,7 @@ def plot_cog_flood(
     ]
 
     fig, ax = plt.subplots(
-        figsize=(2.0, 2.0)
+        figsize=(2.5, 2.0)
     )
 
     # White outer edge/figure face; black plot background
@@ -254,9 +259,24 @@ def plot_cog_flood(
 
     ax.axis("off")
 
+    sm = ScalarMappable(
+        norm=Normalize(vmin=0.0, vmax=vmax),
+        cmap=cmap
+    )
+    sm.set_array([])
+
+    cbar = fig.colorbar(
+        sm,
+        ax=ax,
+        fraction=0.046,
+        pad=0.04
+    )
+    cbar.set_label(cbar_label, fontsize=7)
+    cbar.ax.tick_params(labelsize=6)
+
     plt.subplots_adjust(
         left=0.04,
-        right=0.96,
+        right=0.92,
         bottom=0.04,
         top=0.96
     )
@@ -315,7 +335,8 @@ plot_cog_flood(
     output_path,
     bins_n=bins_n,
     sigma=spot_sigma,
-    bg_frac=bg_cutoff_frac
+    bg_frac=bg_cutoff_frac,
+    cbar_label="Counts"
 )
 
 

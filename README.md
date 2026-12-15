@@ -1,3 +1,51 @@
+
+## Workflow
+
+### 1. Estimate Energy (`e`) and Time-Gap (`dt`) Thresholds
+
+Run the threshold-estimation script first to inspect the distribution of hit energies (`energy` > 0) and consecutive hit time differences (`dt = np.diff(t)`) for Head A (`x == 75`) on the `8x8` grid (`xi`, `yi` in `1..8`). Use the printed percentiles and fractions to pick appropriate values for `e_min` and `dt_max` before generating the flood map.
+
+Save the snippet below as `estimate_thresholds.py`:
+
+```python
+import os
+import numpy as np
+import uproot
+
+root_file = os.path.expanduser(
+    "~/Documents/Flood Analysis/plots/So22NaVertical+1000Hit09_single.root"
+)
+tree = uproot.open(root_file)["data"]
+
+energies = []
+dts = []
+
+for batch in tree.iterate(["time", "xi", "yi", "x", "y", "energy"], step_size=2_000_000, library="np"):
+    mask = (
+        (batch["x"] == 75) &
+        np.isfinite(batch["time"]) & np.isfinite(batch["xi"]) &
+        np.isfinite(batch["yi"]) & np.isfinite(batch["energy"]) &
+        (batch["xi"] >= 1) & (batch["xi"] <= 8) &
+        (batch["yi"] >= 1) & (batch["yi"] <= 8) &
+        (batch["energy"] > 0)
+    )
+    e = batch["energy"][mask]
+    t = np.sort(batch["time"][mask].astype(np.int64), kind="mergesort")
+    if len(e) > 0:
+        energies.append(e)
+    if len(t) > 1:
+        dts.append(np.diff(t))
+
+e_all = np.concatenate(energies)
+dt_all = np.concatenate(dts)
+
+print("Energy percentiles [1, 5, 10, 25, 50, 75, 90]:", np.percentile(e_all, [1, 5, 10, 25, 50, 75, 90]))
+print("Fraction with energy > 10.0:", np.mean(e_all > 10.0))
+print("dt percentiles [1, 5, 10, 25, 50, 75, 90, 99]:", np.percentile(dt_all, [1, 5, 10, 25, 50, 75, 90, 99]))
+print("Fraction with dt <= 500:", np.mean(dt_all <= 500))
+
+
+
 # Single-Ended Power-Weighted COG Flood Map Generator
 
 Generates a 2D Center-of-Gravity (COG) flood map for an 8×8 (64-channel) detector grid from ROOT simulation or detector data using time clustering and power-weighted hit coordinates.
